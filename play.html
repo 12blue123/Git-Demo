@@ -1,0 +1,246 @@
+
+<!DOCTYPE html>
+<html lang="zh-cn">
+<head>
+	<meta charset="UTF-8">
+	<meta http-equiv="X-UA-Compatible" content="IE=edge">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>排序算法比较动画</title>
+	<style>
+		body { font-family: Arial, sans-serif; background: #f7f7f7; margin: 0; padding: 0; }
+		.container { max-width: 900px; margin: 40px auto; background: #fff; border-radius: 8px; box-shadow: 0 2px 8px #0001; padding: 32px; }
+		h1 { text-align: center; }
+		.controls { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; margin-bottom: 24px; }
+		.controls label { margin-right: 8px; }
+		.bar-container { position: relative; height: 320px; width: 100%; background: #eaeaea; border-radius: 6px; display: flex; align-items: flex-end; overflow: hidden; }
+		.bar { flex: 1; margin: 0 1px; background: #4f8cff; border-radius: 3px 3px 0 0; transition: height 0.2s, background 0.2s; }
+		.bar.active { background: #ffb347; }
+		.bar.sorted { background: #4caf50; }
+		.bar.comparing { background: #e74c3c; }
+		.bar-container .bar span { position: absolute; bottom: 0; left: 0; right: 0; text-align: center; font-size: 10px; color: #333; }
+		.footer { text-align: center; margin-top: 32px; color: #888; }
+	</style>
+</head>
+<body>
+	<div class="container">
+		<h1>排序算法比较动画</h1>
+		<div class="controls">
+			<label>选择算法:
+				<select id="algorithm">
+					<option value="bubble">冒泡排序</option>
+					<option value="selection">选择排序</option>
+					<option value="insertion">插入排序</option>
+					<option value="quick">快速排序</option>
+					<option value="merge">归并排序</option>
+				</select>
+			</label>
+			<label>动画速度:
+				<input type="range" id="speed" min="10" max="1000" value="200">
+				<span id="speedValue">200</span> ms
+			</label>
+			<button id="startBtn">开始排序</button>
+			<button id="resetBtn">重置数组</button>
+		</div>
+		<div class="bar-container" id="barContainer"></div>
+		<div class="footer">支持：冒泡、选择、插入、快速、归并排序 | Copilot演示</div>
+	</div>
+	<script>
+		const BAR_COUNT = 30;
+		let arr = [];
+		let speed = 200;
+		let running = false;
+		const barContainer = document.getElementById('barContainer');
+		const speedInput = document.getElementById('speed');
+		const speedValue = document.getElementById('speedValue');
+		const startBtn = document.getElementById('startBtn');
+		const resetBtn = document.getElementById('resetBtn');
+		const algorithmSelect = document.getElementById('algorithm');
+
+		function randomArray() {
+			let a = [];
+			for (let i = 0; i < BAR_COUNT; i++) {
+				a.push(Math.floor(Math.random() * 200) + 20);
+			}
+			return a;
+		}
+
+		function render(arr, active = [], comparing = [], sorted = []) {
+			barContainer.innerHTML = '';
+			arr.forEach((val, i) => {
+				const bar = document.createElement('div');
+				bar.className = 'bar';
+				bar.style.height = val + 'px';
+				if (active.includes(i)) bar.classList.add('active');
+				if (comparing.includes(i)) bar.classList.add('comparing');
+				if (sorted.includes(i)) bar.classList.add('sorted');
+				barContainer.appendChild(bar);
+			});
+		}
+
+		function sleep(ms) {
+			return new Promise(res => setTimeout(res, ms));
+		}
+
+		async function bubbleSort(arr) {
+			let n = arr.length;
+			let sorted = [];
+			for (let i = 0; i < n - 1; i++) {
+				for (let j = 0; j < n - i - 1; j++) {
+					render(arr, [], [j, j+1], sorted);
+					await sleep(speed);
+					if (arr[j] > arr[j+1]) {
+						[arr[j], arr[j+1]] = [arr[j+1], arr[j]];
+						render(arr, [j, j+1], [], sorted);
+						await sleep(speed);
+					}
+				}
+				sorted.unshift(n-i-1);
+			}
+			sorted = Array.from({length: n}, (_, i) => i);
+			render(arr, [], [], sorted);
+		}
+
+		async function selectionSort(arr) {
+			let n = arr.length;
+			let sorted = [];
+			for (let i = 0; i < n - 1; i++) {
+				let minIdx = i;
+				for (let j = i + 1; j < n; j++) {
+					render(arr, [minIdx], [j], sorted);
+					await sleep(speed);
+					if (arr[j] < arr[minIdx]) {
+						minIdx = j;
+						render(arr, [minIdx], [j], sorted);
+						await sleep(speed);
+					}
+				}
+				if (minIdx !== i) {
+					[arr[i], arr[minIdx]] = [arr[minIdx], arr[i]];
+				}
+				sorted.push(i);
+				render(arr, [], [], sorted);
+				await sleep(speed);
+			}
+			sorted = Array.from({length: n}, (_, i) => i);
+			render(arr, [], [], sorted);
+		}
+
+		async function insertionSort(arr) {
+			let n = arr.length;
+			let sorted = [];
+			for (let i = 1; i < n; i++) {
+				let key = arr[i];
+				let j = i - 1;
+				while (j >= 0 && arr[j] > key) {
+					render(arr, [j], [i], sorted);
+					await sleep(speed);
+					arr[j + 1] = arr[j];
+					j--;
+				}
+				arr[j + 1] = key;
+				sorted = Array.from({length: i+1}, (_, k) => k);
+				render(arr, [], [], sorted);
+				await sleep(speed);
+			}
+			sorted = Array.from({length: n}, (_, i) => i);
+			render(arr, [], [], sorted);
+		}
+
+		async function quickSort(arr) {
+			let n = arr.length;
+			let sorted = [];
+			async function qs(l, r) {
+				if (l >= r) return;
+				let pivot = arr[r];
+				let i = l;
+				for (let j = l; j < r; j++) {
+					render(arr, [i], [j, r], sorted);
+					await sleep(speed);
+					if (arr[j] < pivot) {
+						[arr[i], arr[j]] = [arr[j], arr[i]];
+						i++;
+						render(arr, [i-1, j], [r], sorted);
+						await sleep(speed);
+					}
+				}
+				[arr[i], arr[r]] = [arr[r], arr[i]];
+				sorted.push(i);
+				render(arr, [], [], sorted);
+				await sleep(speed);
+				await qs(l, i - 1);
+				await qs(i + 1, r);
+			}
+			await qs(0, n - 1);
+			sorted = Array.from({length: n}, (_, i) => i);
+			render(arr, [], [], sorted);
+		}
+
+		async function mergeSort(arr) {
+			let n = arr.length;
+			let sorted = [];
+			let aux = arr.slice();
+			async function ms(l, r) {
+				if (l >= r) return;
+				let m = Math.floor((l + r) / 2);
+				await ms(l, m);
+				await ms(m + 1, r);
+				let i = l, j = m + 1, k = l;
+				while (i <= m && j <= r) {
+					render(arr, [i, j], [], sorted);
+					await sleep(speed);
+					if (aux[i] <= aux[j]) {
+						arr[k++] = aux[i++];
+					} else {
+						arr[k++] = aux[j++];
+					}
+				}
+				while (i <= m) arr[k++] = aux[i++];
+				while (j <= r) arr[k++] = aux[j++];
+				for (let t = l; t <= r; t++) aux[t] = arr[t];
+				render(arr, [], [], sorted);
+				await sleep(speed);
+			}
+			await ms(0, n - 1);
+			sorted = Array.from({length: n}, (_, i) => i);
+			render(arr, [], [], sorted);
+		}
+
+		function reset() {
+			arr = randomArray();
+			render(arr);
+		}
+
+		speedInput.addEventListener('input', e => {
+			speed = Number(speedInput.value);
+			speedValue.textContent = speed;
+		});
+
+		resetBtn.addEventListener('click', () => {
+			if (running) return;
+			reset();
+		});
+
+		startBtn.addEventListener('click', async () => {
+			if (running) return;
+			running = true;
+			startBtn.disabled = true;
+			resetBtn.disabled = true;
+			algorithmSelect.disabled = true;
+			let arrCopy = arr.slice();
+			let algo = algorithmSelect.value;
+			if (algo === 'bubble') await bubbleSort(arrCopy);
+			else if (algo === 'selection') await selectionSort(arrCopy);
+			else if (algo === 'insertion') await insertionSort(arrCopy);
+			else if (algo === 'quick') await quickSort(arrCopy);
+			else if (algo === 'merge') await mergeSort(arrCopy);
+			running = false;
+			startBtn.disabled = false;
+			resetBtn.disabled = false;
+			algorithmSelect.disabled = false;
+		});
+
+		// 初始化
+		reset();
+	</script>
+</body>
+</html>
